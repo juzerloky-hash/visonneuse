@@ -13,6 +13,12 @@ var modalImage = null;
 var modalInfo = null;
 var retryBtn = null;
 var closeBtn = null;
+var prevBtn = null;
+var nextBtn = null;
+
+// Données
+var allPhotos = [];
+var currentPhotoIndex = 0;
 
 // Initialisation
 function init() {
@@ -25,6 +31,8 @@ function init() {
     modalInfo = document.getElementById('modal-info');
     retryBtn = document.getElementById('retry-btn');
     closeBtn = document.querySelector('.close');
+    prevBtn = document.getElementById('prev-btn');
+    nextBtn = document.getElementById('next-btn');
 
     // Initialiser Supabase
     if (typeof supabase !== 'undefined') {
@@ -43,6 +51,14 @@ function init() {
         closeBtn.addEventListener('click', closeModal);
     }
 
+    if (prevBtn) {
+        prevBtn.addEventListener('click', showPrevPhoto);
+    }
+
+    if (nextBtn) {
+        nextBtn.addEventListener('click', showNextPhoto);
+    }
+
     if (modal) {
         modal.addEventListener('click', function(e) {
             if (e.target === modal) {
@@ -50,6 +66,19 @@ function init() {
             }
         });
     }
+
+    // Navigation au clavier
+    document.addEventListener('keydown', function(e) {
+        if (modal.classList.contains('hidden')) return;
+
+        if (e.key === 'ArrowLeft') {
+            showPrevPhoto();
+        } else if (e.key === 'ArrowRight') {
+            showNextPhoto();
+        } else if (e.key === 'Escape') {
+            closeModal();
+        }
+    });
 }
 
 // Charger les photos depuis Supabase
@@ -90,12 +119,15 @@ function loadPhotos() {
 function displayPhotos(photos) {
     gallery.innerHTML = '';
 
+    // Stocker toutes les photos pour la navigation
+    allPhotos = photos;
+
     var photoGrid = document.createElement('div');
     photoGrid.className = 'photo-grid';
 
     for (var i = 0; i < photos.length; i++) {
         var photo = photos[i];
-        var photoItem = createPhotoItem(photo);
+        var photoItem = createPhotoItem(photo, i);
         photoGrid.appendChild(photoItem);
     }
 
@@ -103,7 +135,7 @@ function displayPhotos(photos) {
 }
 
 // Créer un élément photo
-function createPhotoItem(photo) {
+function createPhotoItem(photo, index) {
     var item = document.createElement('div');
     item.className = 'photo-item';
 
@@ -133,14 +165,24 @@ function createPhotoItem(photo) {
     item.appendChild(info);
 
     item.addEventListener('click', function() {
-        openModal(photo);
+        openModal(index);
     });
 
     return item;
 }
 
 // Ouvrir le modal avec la photo
-function openModal(photo) {
+function openModal(index) {
+    currentPhotoIndex = index;
+    updateModalContent();
+    modal.classList.remove('hidden');
+}
+
+// Mettre à jour le contenu du modal
+function updateModalContent() {
+    var photo = allPhotos[currentPhotoIndex];
+    if (!photo) return;
+
     modalImage.src = photo.image_data || photo.url;
     modalInfo.innerHTML = '';
 
@@ -163,7 +205,29 @@ function openModal(photo) {
         modalInfo.appendChild(date);
     }
 
-    modal.classList.remove('hidden');
+    // Cacher/montrer les boutons de navigation
+    if (prevBtn) {
+        prevBtn.style.display = currentPhotoIndex > 0 ? 'block' : 'none';
+    }
+    if (nextBtn) {
+        nextBtn.style.display = currentPhotoIndex < allPhotos.length - 1 ? 'block' : 'none';
+    }
+}
+
+// Photo précédente
+function showPrevPhoto() {
+    if (currentPhotoIndex > 0) {
+        currentPhotoIndex--;
+        updateModalContent();
+    }
+}
+
+// Photo suivante
+function showNextPhoto() {
+    if (currentPhotoIndex < allPhotos.length - 1) {
+        currentPhotoIndex++;
+        updateModalContent();
+    }
 }
 
 // Fermer le modal
