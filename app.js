@@ -89,8 +89,11 @@ function loadPhotos() {
 
     if (!supabase) {
         showError('Supabase non initialisé');
+        console.error('Supabase non initialisé');
         return;
     }
+
+    console.log('Chargement des photos depuis Supabase...');
 
     // Remplacer 'photos' par le nom de votre table Supabase
     supabase
@@ -99,19 +102,23 @@ function loadPhotos() {
         .order('created_at', { ascending: false })
         .then(function(response) {
             hideLoading();
+            console.log('Réponse Supabase:', response);
+
             if (response.error) {
-                console.error('Erreur:', response.error);
-                showError('Erreur lors du chargement');
+                console.error('Erreur Supabase:', response.error);
+                showError('Erreur: ' + response.error.message);
             } else if (response.data && response.data.length > 0) {
+                console.log('Photos chargées:', response.data.length);
                 displayPhotos(response.data);
             } else {
+                console.log('Aucune photo trouvée');
                 showEmpty();
             }
         })
         .catch(function(error) {
             hideLoading();
-            console.error('Erreur:', error);
-            showError('Erreur de connexion');
+            console.error('Erreur catch:', error);
+            showError('Erreur de connexion: ' + error.message);
         });
 }
 
