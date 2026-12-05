@@ -77,10 +77,10 @@ iOS 9 a un support limité pour les PWA. L'application utilise :
 ```
 photo-viewer/
 ├── index.html              # Page principale de la visionneuse
-├── admin.html              # Page admin pour gérer les photos
+├── admin.html              # Page admin pour gérer les photos (import en masse inclus)
 ├── style.css               # Styles compatibles iOS 9
 ├── app.js                  # JavaScript ES5 (configuré avec le projet Supabase existant)
-├── upload-example.html     # Interface d'upload simple (optionnel)
+├── manifest.json           # Configuration PWA
 ├── package.json            # Dépendances
 ├── vercel.json             # Configuration Vercel
 ├── supabase-setup.sql      # Script SQL pour créer la table photos
@@ -125,7 +125,27 @@ Pour convertir une image en base64, vous pouvez utiliser :
 - Des outils en ligne comme [base64-image.de](https://www.base64-image.de/)
 - La fonction dans votre navigateur : `FileReader.readAsDataURL()`
 
-#### Option 2: Via l'interface Supabase Table Editor
+#### Option 2: Via l'interface admin (recommandé)
+
+Ouvrez `https://photo-viewer-coral.vercel.app/admin.html`
+
+**Ajouter une photo individuelle** :
+- Entrez un titre
+- Entrez une description (optionnel)
+- Sélectionnez une image
+- Cliquez sur "Uploader"
+
+**Import en masse** :
+- Cliquez sur "Sélectionner plusieurs images"
+- Sélectionnez toutes les images que vous voulez importer
+- (Optionnel) Entrez un préfixe pour les titres (ex: "Vacances 2024")
+- Cliquez sur "Importer en masse"
+- Une barre de progression affiche l'avancement
+- Les images sont uploadées une par une automatiquement
+
+**Note** : L'import en masse est limité à ~1.5MB par image pour éviter les timeouts.
+
+#### Option 3: Via l'interface Supabase Table Editor
 
 1. Allez dans Table Editor > photos
 2. Cliquez sur "Insert row"
@@ -134,7 +154,7 @@ Pour convertir une image en base64, vous pouvez utiliser :
    - description: Description (optionnel)
    - image_data: Collez votre chaîne base64 (doit commencer par `data:image/...;base64,...`)
 
-#### Option 3: Via un script d'upload
+#### Option 4: Via un script d'upload
 
 Vous pouvez créer un script simple pour uploader des images :
 

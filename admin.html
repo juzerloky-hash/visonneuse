@@ -131,6 +131,27 @@
             padding: 20px;
             color: #666;
         }
+        .progress {
+            margin-top: 20px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background-color: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background-color: #3498db;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .progress-text {
+            margin-top: 10px;
+            text-align: center;
+            color: #666;
+        }
     </style>
 </head>
 <body>
@@ -159,6 +180,27 @@
         <div id="result"></div>
     </div>
 
+    <!-- Section Import en masse -->
+    <div class="section">
+        <h2>Import en masse</h2>
+        <div class="form-group">
+            <label for="files-multiple">Sélectionner plusieurs images :</label>
+            <input type="file" id="files-multiple" accept="image/*" multiple>
+        </div>
+        <div class="form-group">
+            <label>Préfixe pour les titres (optionnel) :</label>
+            <input type="text" id="batch-prefix" placeholder="Ex: Vacances 2024">
+        </div>
+        <button id="batch-upload-btn">Importer en masse</button>
+        <div id="batch-progress" class="progress hidden">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div class="progress-text" id="progress-text">0 / 0</div>
+        </div>
+        <div id="batch-result"></div>
+    </div>
+
     <!-- Section Liste des photos -->
     <div class="section">
         <h2>Photos existantes</h2>
@@ -176,6 +218,13 @@
         var result = document.getElementById('result');
         var photoList = document.getElementById('photo-list');
         var loading = document.getElementById('loading');
+        var filesMultiple = document.getElementById('files-multiple');
+        var batchPrefix = document.getElementById('batch-prefix');
+        var batchUploadBtn = document.getElementById('batch-upload-btn');
+        var batchProgress = document.getElementById('batch-progress');
+        var progressFill = document.getElementById('progress-fill');
+        var progressText = document.getElementById('progress-text');
+        var batchResult = document.getElementById('batch-result');
 
         // Fonction XHR pour Supabase
         function supabaseRequest(table, action, data, id) {
@@ -391,6 +440,97 @@
             setTimeout(function() {
                 result.style.display = 'none';
             }, 5000);
+        }
+
+        // Import en masse
+        batchUploadBtn.addEventListener('click', function() {
+            var files = filesMultiple.files;
+            var prefix = batchPrefix.value;
+
+            if (files.length === 0) {
+                showBatchResult('Veuillez sélectionner au moins une image', 'error');
+                return;
+            }
+
+            batchProgress.classList.remove('hidden');
+            batchResult.style.display = 'none';
+            progressFill.style.width = '0%';
+            progressText.textContent = '0 / ' + files.length;
+
+            var uploadedCount = 0;
+            var errorCount = 0;
+
+            function uploadNext(index) {
+                if (index >= files.length) {
+                    // Fin de l'upload
+                    batchProgress.classList.add('hidden');
+                    if (errorCount === 0) {
+                        showBatchResult('Import terminé avec succès ! ' + uploadedCount + ' photos importées.', 'success');
+                    } else {
+                        showBatchResult('Import terminé avec ' + errorCount + ' erreur(s). ' + uploadedCount + ' photos importées.', 'error');
+                    }
+                    loadPhotos();
+                    return;
+                }
+
+                var file = files[index];
+                var reader = new FileReader();
+
+                reader.onload = function(e) {
+                    var base64 = e.target.result;
+
+                    // Vérifier la taille
+                    if (base64.length > 2000000) {
+                        errorCount++;
+                        updateProgress(index + 1, files.length);
+                        uploadNext(index + 1);
+                        return;
+                    }
+
+                    // Créer le titre
+                    var title = prefix ? prefix + ' - ' + (index + 1) : file.name.replace(/\.[^/.]+$/, '');
+
+                    supabaseRequest('photos', 'insert', {
+                        title: title,
+                        description: '',
+                        image_data: base64
+                    })
+                    .then(function(response) {
+                        if (response.error) {
+                            errorCount++;
+                        } else {
+                            uploadedCount++;
+                        }
+                        updateProgress(index + 1, files.length);
+                        uploadNext(index + 1);
+                    })
+                    .catch(function(error) {
+                        errorCount++;
+                        updateProgress(index + 1, files.length);
+                        uploadNext(index + 1);
+                    });
+                };
+
+                reader.readAsDataURL(file);
+            }
+
+            function updateProgress(current, total) {
+                var percentage = (current / total) * 100;
+                progressFill.style.width = percentage + '%';
+                progressText.textContent = current + ' / ' + total;
+            }
+
+            // Démarrer l'upload
+            uploadNext(0);
+        });
+
+        function showBatchResult(message, type) {
+            batchResult.textContent = message;
+            batchResult.className = type;
+            batchResult.style.display = 'block';
+            setTimeout(function() {
+                batchResult.style.display = 'none';
+            }, 10000);
         }
 
         // Charger les photos au démarrage
