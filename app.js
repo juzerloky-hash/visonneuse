@@ -3,7 +3,7 @@ var SUPABASE_URL = 'https://prkzmvxjgcmedfenicqk.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_Nngq_11QUQMSL3ksH9nOGA_0MAj8ubp';
 
 // Configuration slideshow
-var SLIDESHOW_INTERVAL = 60000; // 60 secondes en millisecondes
+var SLIDESHOW_INTERVAL = 30000; // 30 secondes en millisecondes
 
 // Éléments DOM
 var gallery = null;
@@ -24,6 +24,7 @@ var slideshowTitle = null;
 var slideshowDescription = null;
 var slideshowStop = null;
 var header = null;
+var slideshowClock = null;
 
 // Données
 var allPhotos = [];
@@ -105,6 +106,7 @@ function init() {
     slideshowDescription = document.getElementById('slideshow-description');
     slideshowStop = document.getElementById('slideshow-stop');
     header = document.querySelector('header');
+    slideshowClock = document.getElementById('slideshow-clock');
 
     // Charger les photos directement (pas de dépendance Supabase)
     loadPhotos();
@@ -174,6 +176,10 @@ function init() {
             startSlideshow();
         }
     }, 1000);
+
+    // Démarrer l'horloge
+    updateClock();
+    setInterval(updateClock, 1000);
 }
 
 // Charger les photos depuis Supabase
@@ -374,6 +380,20 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
 } else {
     init();
+}
+
+// ==================== HORLOGE ====================
+
+function updateClock() {
+    if (!slideshowClock) return;
+
+    var now = new Date();
+    var hours = now.getHours();
+    var minutes = now.getMinutes();
+
+    // Format HH:MM
+    var timeStr = (hours < 10 ? '0' : '') + hours + ':' + (minutes < 10 ? '0' : '') + minutes;
+    slideshowClock.textContent = timeStr;
 }
 
 // ==================== SLIDESHOW ====================

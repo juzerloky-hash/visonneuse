@@ -2,8 +2,15 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Visionneuse">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#000000">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="manifest" href="manifest.json">
     <title>Visionneuse de Photos</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -41,6 +48,7 @@
 
         <!-- Mode slideshow automatique -->
         <div id="slideshow">
+            <div class="slideshow-clock" id="slideshow-clock"></div>
             <img class="slideshow-image" id="slideshow-img-1" src="" alt="">
             <img class="slideshow-image" id="slideshow-img-2" src="" alt="">
             <div class="slideshow-info">

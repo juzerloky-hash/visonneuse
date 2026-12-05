@@ -4,12 +4,14 @@ Visionneuse de photos simple compatible avec iPad 2 sous iOS 9, utilisant Supaba
 
 Ce projet utilise le **même projet Supabase** que wishlist-copaing, avec une table séparée `photos`.
 
-## 🎉 Nouveau : Mode Slideshow Automatique
+## 🎉 Nouveau : Mode Slideshow Automatique + PWA
 
 L'application démarre automatiquement en **mode slideshow** avec :
 - **Fondus doux** entre chaque photo (1.5 secondes)
-- **Changement automatique** toutes les 60 secondes
+- **Changement automatique** toutes les 30 secondes
 - **Style Android TV** - plein écran, discret
+- **Horloge** en haut à gauche style Android Auto
+- **Mode PWA** pour plein écran sur iPad
 - **Contrôles** : clavier (flèches, Escape, S) ou bouton "Arrêter"
 
 ## Compatibilité
@@ -35,7 +37,7 @@ Le code utilise JavaScript ES5 et CSS compatible avec les anciens navigateurs.
 
 Pour changer l'intervalle de temps entre les photos, modifiez dans `app.js` :
 ```javascript
-var SLIDESHOW_INTERVAL = 60000; // en millisecondes (60 secondes)
+var SLIDESHOW_INTERVAL = 30000; // en millisecondes (30 secondes)
 ```
 
 Pour changer la durée du fondu, modifiez dans `style.css` :
@@ -44,6 +46,31 @@ Pour changer la durée du fondu, modifiez dans `style.css` :
     transition: opacity 1.5s ease-in-out; /* durée du fondu */
 }
 ```
+
+## 📱 Mode PWA (Progressive Web App)
+
+L'application est configurée comme PWA pour un affichage en plein écran sur iPad.
+
+### Installation sur iPad (iOS 9+)
+
+1. Ouvrez Safari et allez sur https://photo-viewer-coral.vercel.app
+2. Cliquez sur le bouton "Partager" (icône carré avec flèche vers le haut)
+3. Sélectionnez "Ajouter à l'écran d'accueil"
+4. L'application sera ajoutée comme une app native
+
+### Mode Plein Écran
+
+Une fois ajoutée à l'écran d'accueil :
+- Lancez l'application depuis l'écran d'accueil
+- Elle s'ouvrira en plein écran sans barre d'adresse
+- Parfait pour le mode veille style Android TV
+
+### Note iOS 9
+
+iOS 9 a un support limité pour les PWA. L'application utilise :
+- Meta tags Apple pour le plein écran
+- Theme color noir pour un affichage optimal
+- Orientation paysage préférée (configuré dans manifest.json)
 
 ## Structure du projet
 
