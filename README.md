@@ -143,7 +143,16 @@ Ouvrez `https://photo-viewer-coral.vercel.app/admin.html`
 - Une barre de progression affiche l'avancement
 - Les images sont uploadées une par une automatiquement
 
-**Note** : L'import en masse est limité à ~1.5MB par image pour éviter les timeouts.
+**Note** : chaque image stockée est limitée à **2 Mo**. Au-delà, elle est redimensionnée (max 1920 px) et compressée en JPEG, pour rester affichable sur l’iPad 2.
+
+### Photos iPhone (HEIC)
+
+Les fichiers HEIC sont convertis dans la page admin, avant l’envoi :
+- décodage HEIC dans le navigateur (ordinateur récent)
+- enregistrement en **JPEG** (ou PNG s’il tient dans 2 Mo)
+- data URL base64, que l’iPad 2 sous iOS 9 peut afficher
+
+La section **Convertir un HEIC** permet aussi de récupérer le base64 sans l’envoyer tout de suite. L’iPad 2 ne fait pas cette conversion : iOS 9 n’a ni HEIC ni WebAssembly.
 
 #### Option 3: Via l'interface Supabase Table Editor
 

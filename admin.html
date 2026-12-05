@@ -37,6 +37,7 @@
             color: #555;
         }
         input[type="text"],
+        select,
         textarea {
             width: 100%;
             padding: 10px;
@@ -152,6 +153,37 @@
             text-align: center;
             color: #666;
         }
+        .hint {
+            margin: 0 0 12px 0;
+            color: #666;
+            font-size: 14px;
+            line-height: 1.45;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        button.secondary {
+            background-color: #7f8c8d;
+            margin-left: 8px;
+        }
+        button.secondary:hover {
+            background-color: #6c7a7b;
+        }
+        textarea.code {
+            width: 100%;
+            min-height: 140px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        #convert-preview {
+            max-width: 100%;
+            max-height: 300px;
+            margin-top: 10px;
+            display: none;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
@@ -171,8 +203,8 @@
         </div>
 
         <div class="form-group">
-            <label for="file">Image :</label>
-            <input type="file" id="file" accept="image/*">
+            <label for="file">Image (JPEG, PNG ou HEIC) :</label>
+            <input type="file" id="file" accept="image/*,.heic,.heif,image/heic,image/heif">
             <img id="preview" alt="Preview">
         </div>
 
@@ -184,8 +216,8 @@
     <div class="section">
         <h2>Import en masse</h2>
         <div class="form-group">
-            <label for="files-multiple">Sélectionner plusieurs images :</label>
-            <input type="file" id="files-multiple" accept="image/*" multiple>
+            <label for="files-multiple">Sélectionner plusieurs images (JPEG, PNG ou HEIC) :</label>
+            <input type="file" id="files-multiple" accept="image/*,.heic,.heif,image/heic,image/heif" multiple>
         </div>
         <div class="form-group">
             <label>Préfixe pour les titres (optionnel) :</label>
@@ -201,6 +233,31 @@
         <div id="batch-result"></div>
     </div>
 
+    <!-- Conversion HEIC, faite ici pour que l'iPad 2 ne reçoive qu'un JPEG/PNG -->
+    <div class="section">
+        <h2>Convertir un HEIC</h2>
+        <p class="hint">L’iPad 2 sous iOS 9 ne sait pas afficher le HEIC. Le fichier est décodé dans ce navigateur, puis enregistré en image classique (2&nbsp;Mo maximum) sous forme de base64. Le JPEG est le format adapté à l’iPad&nbsp;2 : un PNG de photo dépasse presque toujours 2&nbsp;Mo.</p>
+        <div class="form-group">
+            <label for="heic-file">Fichier HEIC :</label>
+            <input type="file" id="heic-file" accept=".heic,.heif,image/heic,image/heif,image/*">
+            <img id="convert-preview" alt="Aperçu converti">
+        </div>
+        <div class="form-group">
+            <label for="convert-format">Format :</label>
+            <select id="convert-format">
+                <option value="image/jpeg">JPEG (recommandé pour l’iPad 2)</option>
+                <option value="image/png">PNG</option>
+            </select>
+        </div>
+        <button id="convert-btn" type="button">Convertir en base64</button>
+        <button id="copy-base64-btn" type="button" class="secondary">Copier le base64</button>
+        <div class="form-group" style="margin-top: 15px;">
+            <label for="base64-output">Résultat (data URL) :</label>
+            <textarea id="base64-output" class="code" readonly placeholder="Le base64 apparaîtra ici"></textarea>
+        </div>
+        <div id="convert-result"></div>
+    </div>
+
     <!-- Section Liste des photos -->
     <div class="section">
         <h2>Photos existantes</h2>
@@ -208,6 +265,7 @@
         <div id="photo-list" class="photo-list"></div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
     <script>
         var SUPABASE_URL = 'https://prkzmvxjgcmedfenicqk.supabase.co';
         var SUPABASE_KEY = 'sb_publishable_Nngq_11QUQMSL3ksH9nOGA_0MAj8ubp';
@@ -225,6 +283,186 @@
         var progressFill = document.getElementById('progress-fill');
         var progressText = document.getElementById('progress-text');
         var batchResult = document.getElementById('batch-result');
+        var heicFileInput = document.getElementById('heic-file');
+        var convertFormat = document.getElementById('convert-format');
+        var convertBtn = document.getElementById('convert-btn');
+        var copyBase64Btn = document.getElementById('copy-base64-btn');
+        var convertPreview = document.getElementById('convert-preview');
+        var base64Output = document.getElementById('base64-output');
+        var convertResult = document.getElementById('convert-result');
+
+        // 2 Mo de data URL : au-delà, l'iPad 2 (512 Mo de RAM, iOS 9) sature.
+        var MAX_DATA_URL = 2 * 1024 * 1024;
+        var MAX_EDGE = 1920;
+
+        function isHeicFile(file) {
+            var name = (file.name || '').toLowerCase();
+            var type = (file.type || '').toLowerCase();
+            return type.indexOf('heic') !== -1 || type.indexOf('heif') !== -1 ||
+                (name.length > 5 && name.lastIndexOf('.heic') === name.length - 5) ||
+                (name.length > 5 && name.lastIndexOf('.heif') === name.length - 5);
+        }
+
+        function formatMo(length) {
+            return (length / (1024 * 1024)).toFixed(2) + ' Mo';
+        }
+
+        function prepareImage(file, mimeType, callback) {
+            var targetType = mimeType || 'image/jpeg';
+            looksLikeHeic(file, function(isHeic) {
+                if (isHeic) {
+                    convertHeic(file, targetType, function(dataUrl, error) {
+                        if (error) {
+                            callback(null, error);
+                            return;
+                        }
+                        fitForIpad(dataUrl, targetType, callback);
+                    });
+                    return;
+                }
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    fitForIpad(e.target.result, targetType, callback);
+                };
+                reader.onerror = function() {
+                    callback(null, 'Lecture du fichier impossible');
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function looksLikeHeic(file, callback) {
+            if (isHeicFile(file)) {
+                callback(true);
+                return;
+            }
+            var reader = new FileReader();
+            reader.onload = function() {
+                var bytes = new Uint8Array(reader.result);
+                var mark = '';
+                var i;
+                for (i = 0; i < bytes.length; i++) {
+                    mark += String.fromCharCode(bytes[i]);
+                }
+                callback(mark.indexOf('ftyp') !== -1 &&
+                    (mark.indexOf('heic') !== -1 || mark.indexOf('heix') !== -1 ||
+                     mark.indexOf('heif') !== -1 || mark.indexOf('mif1') !== -1));
+            };
+            reader.onerror = function() {
+                callback(false);
+            };
+            reader.readAsArrayBuffer(file.slice(0, 24));
+        }
+
+        function convertHeic(file, mimeType, callback) {
+            if (typeof heic2any !== 'function') {
+                callback(null, 'Le convertisseur HEIC n’a pas pu se charger. Vérifiez la connexion, ou exportez la photo en JPEG.');
+                return;
+            }
+            heic2any({
+                blob: file,
+                toType: mimeType === 'image/png' ? 'image/png' : 'image/jpeg',
+                quality: 0.85
+            }).then(function(result) {
+                var blob = (result instanceof Blob) ? result : result[0];
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    callback(e.target.result, null);
+                };
+                reader.onerror = function() {
+                    callback(null, 'Lecture de l’image convertie impossible');
+                };
+                reader.readAsDataURL(blob);
+            }).catch(function() {
+                callback(null, 'Conversion HEIC impossible. Le fichier est peut-être endommagé.');
+            });
+        }
+
+        function fitForIpad(dataUrl, mimeType, callback) {
+            var img = new Image();
+            img.onload = function() {
+                var oversized = img.width > MAX_EDGE || img.height > MAX_EDGE || dataUrl.length > MAX_DATA_URL;
+                var pngAsked = mimeType === 'image/png';
+                var alreadyPng = dataUrl.indexOf('data:image/png') === 0;
+                if (!oversized && (!pngAsked || alreadyPng)) {
+                    callback(dataUrl, null);
+                    return;
+                }
+                if (pngAsked) {
+                    var pngEdge = MAX_EDGE;
+                    var pngResult = dataUrl;
+                    var pngAttempt = 0;
+                    while (pngAttempt < 8) {
+                        pngResult = renderImage(img, pngEdge, 0.92, 'image/png');
+                        if (pngResult.length <= MAX_DATA_URL) {
+                            callback(pngResult, null);
+                            return;
+                        }
+                        pngEdge = Math.round(pngEdge * 0.75);
+                        pngAttempt++;
+                    }
+                    var jpegFallback = shrinkJpeg(img);
+                    if (jpegFallback) {
+                        callback(jpegFallback, 'png-fallback');
+                        return;
+                    }
+                    callback(null, 'Le PNG dépasse 2 Mo, même réduit. Choisissez JPEG.');
+                    return;
+                }
+                var jpeg = shrinkJpeg(img);
+                if (jpeg) {
+                    callback(jpeg, null);
+                    return;
+                }
+                callback(null, 'Image trop lourde même après compression (max 2 Mo)');
+            };
+            img.onerror = function() {
+                callback(null, 'Ce format n’est pas lisible ici. Déposez le HEIC dans « Convertir un HEIC ».');
+            };
+            img.src = dataUrl;
+        }
+
+        function shrinkJpeg(img) {
+            var quality = 0.82;
+            var edge = MAX_EDGE;
+            var result = '';
+            var attempt = 0;
+            while (attempt < 8) {
+                result = renderImage(img, edge, quality, 'image/jpeg');
+                if (result.length <= MAX_DATA_URL) {
+                    return result;
+                }
+                quality = Math.max(0.5, quality - 0.08);
+                edge = Math.round(edge * 0.85);
+                attempt++;
+            }
+            return null;
+        }
+
+        function renderImage(img, maxEdge, quality, mimeType) {
+            var width = img.width;
+            var height = img.height;
+            if (width > maxEdge || height > maxEdge) {
+                if (width >= height) {
+                    height = Math.round(height * (maxEdge / width));
+                    width = maxEdge;
+                } else {
+                    width = Math.round(width * (maxEdge / height));
+                    height = maxEdge;
+                }
+            }
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, width);
+            canvas.height = Math.max(1, height);
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            if (mimeType === 'image/png') {
+                return canvas.toDataURL('image/png');
+            }
+            return canvas.toDataURL('image/jpeg', quality);
+        }
 
         // Fonction XHR pour Supabase
         function supabaseRequest(table, action, data, id) {
@@ -282,14 +520,24 @@
         // Preview de l'image
         fileInput.addEventListener('change', function(e) {
             var file = e.target.files[0];
-            if (file) {
-                var reader = new FileReader();
-                reader.onload = function(e) {
-                    preview.src = e.target.result;
-                    preview.style.display = 'block';
-                };
-                reader.readAsDataURL(file);
+            if (!file) {
+                return;
             }
+            showResult(isHeicFile(file) ? 'Conversion HEIC…' : 'Préparation de l’image…', 'info');
+            prepareImage(file, 'image/jpeg', function(dataUrl, error) {
+                if (!dataUrl) {
+                    preview.style.display = 'none';
+                    showResult(error || 'Image illisible', 'error');
+                    return;
+                }
+                preview.src = dataUrl;
+                preview.style.display = 'block';
+                if (error === 'png-fallback') {
+                    showResult('PNG trop lourd : aperçu enregistré en JPEG, ' + formatMo(dataUrl.length), 'info');
+                } else {
+                    showResult('Prêt (' + formatMo(dataUrl.length) + ')', 'success');
+                }
+            });
         });
 
         // Upload
@@ -308,42 +556,41 @@
                 return;
             }
 
-            var reader = new FileReader();
-            reader.onload = function(e) {
-                var base64 = e.target.result;
-
-                // Vérifier la taille (limite approximative à 1.5MB)
-                if (base64.length > 2000000) {
-                    showResult('L\'image est trop grande. Compressez-la avant upload (max 1.5MB).', 'error');
+            showResult(isHeicFile(file) ? 'Conversion HEIC…' : 'Préparation de l’image…', 'info');
+            prepareImage(file, 'image/jpeg', function(dataUrl, error) {
+                if (!dataUrl) {
+                    showResult(error || 'Image illisible', 'error');
                     return;
                 }
-
-                // Envoyer à Supabase
-                supabaseRequest('photos', 'insert', {
-                    title: title,
-                    description: description,
-                    image_data: base64
-                })
-                .then(function(response) {
-                    if (response.error) {
-                        showResult('Erreur: ' + response.error, 'error');
-                    } else {
-                        showResult('Photo uploadée avec succès !', 'success');
-                        // Reset form
-                        document.getElementById('title').value = '';
-                        document.getElementById('description').value = '';
-                        fileInput.value = '';
-                        preview.style.display = 'none';
-                        // Recharger la liste
-                        loadPhotos();
-                    }
-                })
-                .catch(function(error) {
-                    showResult('Erreur: ' + (error.error || error.message), 'error');
-                });
-            };
-            reader.readAsDataURL(file);
+                uploadPhoto(dataUrl, title, description);
+            });
         });
+
+        function uploadPhoto(base64, title, description) {
+            // Envoyer à Supabase
+            supabaseRequest('photos', 'insert', {
+                title: title,
+                description: description,
+                image_data: base64
+            })
+            .then(function(response) {
+                if (response.error) {
+                    showResult('Erreur: ' + response.error, 'error');
+                } else {
+                    showResult('Photo uploadée avec succès !', 'success');
+                    // Reset form
+                    document.getElementById('title').value = '';
+                    document.getElementById('description').value = '';
+                    fileInput.value = '';
+                    preview.style.display = 'none';
+                    // Recharger la liste
+                    loadPhotos();
+                }
+            })
+            .catch(function(error) {
+                showResult('Erreur: ' + (error.error || error.message), 'error');
+            });
+        }
 
         // Charger les photos
         function loadPhotos() {
@@ -474,21 +721,20 @@
                 }
 
                 var file = files[index];
-                var reader = new FileReader();
 
-                reader.onload = function(e) {
-                    var base64 = e.target.result;
-
-                    // Vérifier la taille
-                    if (base64.length > 2000000) {
+                prepareImage(file, 'image/jpeg', function(base64) {
+                    if (!base64) {
                         errorCount++;
                         updateProgress(index + 1, files.length);
                         uploadNext(index + 1);
                         return;
                     }
+                    uploadImage(base64, index, prefix, file.name);
+                });
 
+                function uploadImage(base64, index, prefix, filename) {
                     // Créer le titre
-                    var title = prefix ? prefix + ' - ' + (index + 1) : file.name.replace(/\.[^/.]+$/, '');
+                    var title = prefix ? prefix + ' - ' + (index + 1) : filename.replace(/\.[^/.]+$/, '');
 
                     supabaseRequest('photos', 'insert', {
                         title: title,
@@ -509,9 +755,8 @@
                         updateProgress(index + 1, files.length);
                         uploadNext(index + 1);
                     });
-                };
+                }
 
-                reader.readAsDataURL(file);
             }
 
             function updateProgress(current, total) {
@@ -532,6 +777,59 @@
                 batchResult.style.display = 'none';
             }, 10000);
         }
+
+        function showConvertResult(message, type) {
+            convertResult.textContent = message;
+            convertResult.className = type;
+            convertResult.style.display = 'block';
+        }
+
+        convertBtn.addEventListener('click', function() {
+            var file = heicFileInput.files[0];
+            if (!file) {
+                showConvertResult('Choisissez un fichier HEIC.', 'error');
+                return;
+            }
+            var mime = convertFormat.value;
+            showConvertResult('Conversion en cours…', 'info');
+            base64Output.value = '';
+            prepareImage(file, mime, function(dataUrl, notice) {
+                if (!dataUrl) {
+                    convertPreview.style.display = 'none';
+                    showConvertResult(notice || 'Conversion impossible', 'error');
+                    return;
+                }
+                base64Output.value = dataUrl;
+                convertPreview.src = dataUrl;
+                convertPreview.style.display = 'block';
+                var kind = dataUrl.indexOf('data:image/png') === 0 ? 'PNG' : 'JPEG';
+                var message = kind + ' prêt, ' + formatMo(dataUrl.length) + '. Vous pouvez copier le base64 ou uploader le fichier directement.';
+                if (notice === 'png-fallback') {
+                    message = 'Le PNG dépassait 2 Mo. Résultat en JPEG, ' + formatMo(dataUrl.length) + ', pour rester affichable sur l’iPad 2.';
+                }
+                showConvertResult(message, 'success');
+            });
+        });
+
+        copyBase64Btn.addEventListener('click', function() {
+            if (!base64Output.value) {
+                showConvertResult('Convertissez d’abord un fichier.', 'error');
+                return;
+            }
+            base64Output.focus();
+            base64Output.select();
+            var copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (e) {
+                copied = false;
+            }
+            if (copied) {
+                showConvertResult('Base64 copié.', 'success');
+            } else {
+                showConvertResult('Sélectionnez le texte du champ et copiez-le.', 'info');
+            }
+        });
 
         // Charger les photos au démarrage
         loadPhotos();
