@@ -25,6 +25,11 @@ function supabaseRequest(table, action, data) {
         var xhr = new XMLHttpRequest();
         var url = SUPABASE_URL + '/rest/v1/' + table;
 
+        // Construire l'URL complète avant d'ouvrir la connexion
+        if (action === 'select') {
+            url += '?select=*&order=created_at.desc';
+        }
+
         xhr.open(action === 'select' ? 'GET' : 'POST', url, true);
         xhr.setRequestHeader('apikey', SUPABASE_KEY);
         xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
@@ -57,8 +62,6 @@ function supabaseRequest(table, action, data) {
         };
 
         if (action === 'select') {
-            url += '?select=*&order=created_at.desc';
-            xhr.open('GET', url, true);
             xhr.send();
         } else if (action === 'insert') {
             xhr.send(JSON.stringify(data));
@@ -129,6 +132,8 @@ function loadPhotos() {
     hideEmpty();
 
     console.log('Chargement des photos depuis Supabase...');
+    console.log('SUPABASE_URL:', SUPABASE_URL);
+    console.log('SUPABASE_KEY:', SUPABASE_KEY ? 'Définie' : 'NON DÉFINIE');
 
     // Utiliser XHR au lieu de la librairie Supabase
     supabaseRequest('photos', 'select')
