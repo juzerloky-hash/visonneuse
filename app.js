@@ -80,13 +80,8 @@ function init() {
     prevBtn = document.getElementById('prev-btn');
     nextBtn = document.getElementById('next-btn');
 
-    // Initialiser Supabase
-    if (typeof supabase !== 'undefined') {
-        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-        loadPhotos();
-    } else {
-        showError('Supabase non chargé');
-    }
+    // Charger les photos directement (pas de dépendance Supabase)
+    loadPhotos();
 
     // Event listeners
     if (retryBtn) {
