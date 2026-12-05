@@ -4,6 +4,7 @@ var SUPABASE_KEY = 'sb_publishable_Nngq_11QUQMSL3ksH9nOGA_0MAj8ubp';
 
 // Configuration slideshow
 var SLIDESHOW_INTERVAL = 30000; // 30 secondes en millisecondes
+var FADE_DURATION = 1500; // doit correspondre à la transition CSS de .slideshow-image
 
 // Éléments DOM
 var gallery = null;
@@ -35,6 +36,8 @@ var slideshowInterval = null;
 var slideshowIndex = 0;
 var isSlideshowActive = false;
 var currentSlideshowImg = 1;
+var fadeEndTimer = null;
+var hasAutoStartedSlideshow = false;
 
 // Fonction XHR pour communiquer avec Supabase (ES5 pur)
 function supabaseRequest(table, action, data) {
@@ -142,7 +145,7 @@ function init() {
 
     // Navigation au clavier
     document.addEventListener('keydown', function(e) {
-        if (modal.classList.contains('hidden') && !isSlideshowActive) return;
+        if (modal && modal.classList.contains('hidden') && !isSlideshowActive) return;
 
         if (e.key === 'ArrowLeft') {
             if (isSlideshowActive) {
@@ -168,14 +171,6 @@ function init() {
             }
         }
     });
-
-    // Démarrer automatiquement le slideshow si des photos sont chargées
-    var checkPhotos = setInterval(function() {
-        if (allPhotos.length > 0 && !isSlideshowActive) {
-            clearInterval(checkPhotos);
-            startSlideshow();
-        }
-    }, 1000);
 
     // Démarrer l'horloge
     updateClock();
@@ -234,9 +229,13 @@ function displayPhotos(photos) {
 
     gallery.appendChild(photoGrid);
 
-    // Démarrer le slideshow automatiquement
-    if (photos.length > 0 && !isSlideshowActive) {
-        setTimeout(startSlideshow, 2000);
+    // Démarrer le slideshow automatiquement (une seule fois : sinon un second
+    // démarrage réinitialise le slideshow et relance le compte des 30 s)
+    if (photos.length > 0 && !isSlideshowActive && !hasAutoStartedSlideshow) {
+        hasAutoStartedSlideshow = true;
+        setTimeout(function() {
+            if (!isSlideshowActive) startSlideshow();
+        }, 2000);
     }
 }
 
@@ -431,6 +430,11 @@ function stopSlideshow() {
         slideshowInterval = null;
     }
 
+    if (fadeEndTimer) {
+        clearTimeout(fadeEndTimer);
+        fadeEndTimer = null;
+    }
+
     // Cacher le slideshow
     slideshow.classList.remove('active');
 
@@ -463,9 +467,16 @@ function showSlideshowPhoto(index) {
     slideshowTitle.textContent = photo.title || 'Sans titre';
     slideshowDescription.textContent = photo.description || '';
 
-    // Faire le fondu
-    currentImg.classList.remove('active');
+    // Faire le fondu. L'ancienne image est retirée seulement une fois le fondu
+    // terminé, sinon les deux images sont à opacity 0 en même temps : on voit
+    // le fond noir, puis la nouvelle apparaît en fondu depuis le noir.
     nextImg.classList.add('active');
+
+    if (fadeEndTimer) clearTimeout(fadeEndTimer);
+    fadeEndTimer = setTimeout(function() {
+        fadeEndTimer = null;
+        currentImg.classList.remove('active');
+    }, FADE_DURATION);
 
     // Inverser pour le prochain changement
     currentSlideshowImg = currentSlideshowImg === 1 ? 2 : 1;

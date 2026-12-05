@@ -481,18 +481,22 @@
                 xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
                 xhr.setRequestHeader('Content-Type', 'application/json');
 
-                if (action === 'select') {
+                if (action === 'select' || action === 'delete') {
                     xhr.setRequestHeader('Prefer', 'return=representation');
                 }
 
                 xhr.onload = function() {
                     if (xhr.status >= 200 && xhr.status < 300) {
-                        try {
-                            var response = JSON.parse(xhr.responseText);
-                            resolve({ data: response, error: null });
-                        } catch (e) {
-                            reject({ error: 'Erreur de parsing JSON' });
+                        var response = null;
+                        if (xhr.responseText) {
+                            try {
+                                response = JSON.parse(xhr.responseText);
+                            } catch (e) {
+                                reject({ error: 'Erreur de parsing JSON' });
+                                return;
+                            }
                         }
+                        resolve({ data: response, error: null });
                     } else {
                         try {
                             var errorResponse = JSON.parse(xhr.responseText);
@@ -649,11 +653,7 @@
                 var deleteBtn = document.createElement('button');
                 deleteBtn.className = 'delete';
                 deleteBtn.textContent = 'Supprimer';
-                deleteBtn.addEventListener('click', function() {
-                    if (confirm('Voulez-vous vraiment supprimer cette photo ?')) {
-                        deletePhoto(photo.id);
-                    }
-                });
+                bindDelete(deleteBtn, photo.id);
 
                 actions.appendChild(deleteBtn);
 
@@ -664,12 +664,22 @@
             }
         }
 
+        function bindDelete(button, id) {
+            button.addEventListener('click', function() {
+                if (confirm('Voulez-vous vraiment supprimer cette photo ?')) {
+                    deletePhoto(id);
+                }
+            });
+        }
+
         // Supprimer une photo
         function deletePhoto(id) {
             supabaseRequest('photos', 'delete', null, id)
                 .then(function(response) {
                     if (response.error) {
                         showResult('Erreur: ' + response.error, 'error');
+                    } else if (!response.data || !response.data.length) {
+                        showResult('Cette photo n’a pas pu être supprimée.', 'error');
                     } else {
                         showResult('Photo supprimée avec succès !', 'success');
                         loadPhotos();
