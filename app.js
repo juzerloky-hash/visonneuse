@@ -2,6 +2,9 @@
 var SUPABASE_URL = 'https://prkzmvxjgcmedfenicqk.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_Nngq_11QUQMSL3ksH9nOGA_0MAj8ubp';
 
+// Configuration slideshow
+var SLIDESHOW_INTERVAL = 60000; // 60 secondes en millisecondes
+
 // Éléments DOM
 var gallery = null;
 var loading = null;
@@ -14,10 +17,23 @@ var retryBtn = null;
 var closeBtn = null;
 var prevBtn = null;
 var nextBtn = null;
+var slideshow = null;
+var slideshowImg1 = null;
+var slideshowImg2 = null;
+var slideshowTitle = null;
+var slideshowDescription = null;
+var slideshowStop = null;
+var header = null;
 
 // Données
 var allPhotos = [];
 var currentPhotoIndex = 0;
+
+// Variables slideshow
+var slideshowInterval = null;
+var slideshowIndex = 0;
+var isSlideshowActive = false;
+var currentSlideshowImg = 1;
 
 // Fonction XHR pour communiquer avec Supabase (ES5 pur)
 function supabaseRequest(table, action, data) {
@@ -82,6 +98,13 @@ function init() {
     closeBtn = document.querySelector('.close');
     prevBtn = document.getElementById('prev-btn');
     nextBtn = document.getElementById('next-btn');
+    slideshow = document.getElementById('slideshow');
+    slideshowImg1 = document.getElementById('slideshow-img-1');
+    slideshowImg2 = document.getElementById('slideshow-img-2');
+    slideshowTitle = document.getElementById('slideshow-title');
+    slideshowDescription = document.getElementById('slideshow-description');
+    slideshowStop = document.getElementById('slideshow-stop');
+    header = document.querySelector('header');
 
     // Charger les photos directement (pas de dépendance Supabase)
     loadPhotos();
@@ -103,6 +126,10 @@ function init() {
         nextBtn.addEventListener('click', showNextPhoto);
     }
 
+    if (slideshowStop) {
+        slideshowStop.addEventListener('click', stopSlideshow);
+    }
+
     if (modal) {
         modal.addEventListener('click', function(e) {
             if (e.target === modal) {
@@ -113,16 +140,40 @@ function init() {
 
     // Navigation au clavier
     document.addEventListener('keydown', function(e) {
-        if (modal.classList.contains('hidden')) return;
+        if (modal.classList.contains('hidden') && !isSlideshowActive) return;
 
         if (e.key === 'ArrowLeft') {
-            showPrevPhoto();
+            if (isSlideshowActive) {
+                showNextSlideshowPhoto();
+            } else {
+                showPrevPhoto();
+            }
         } else if (e.key === 'ArrowRight') {
-            showNextPhoto();
+            if (isSlideshowActive) {
+                showNextSlideshowPhoto();
+            } else {
+                showNextPhoto();
+            }
         } else if (e.key === 'Escape') {
-            closeModal();
+            if (isSlideshowActive) {
+                stopSlideshow();
+            } else {
+                closeModal();
+            }
+        } else if (e.key === 's' || e.key === 'S') {
+            if (!isSlideshowActive && allPhotos.length > 0) {
+                startSlideshow();
+            }
         }
     });
+
+    // Démarrer automatiquement le slideshow si des photos sont chargées
+    var checkPhotos = setInterval(function() {
+        if (allPhotos.length > 0 && !isSlideshowActive) {
+            clearInterval(checkPhotos);
+            startSlideshow();
+        }
+    }, 1000);
 }
 
 // Charger les photos depuis Supabase
@@ -176,6 +227,11 @@ function displayPhotos(photos) {
     }
 
     gallery.appendChild(photoGrid);
+
+    // Démarrer le slideshow automatiquement
+    if (photos.length > 0 && !isSlideshowActive) {
+        setTimeout(startSlideshow, 2000);
+    }
 }
 
 // Créer un élément photo
@@ -318,4 +374,88 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
 } else {
     init();
+}
+
+// ==================== SLIDESHOW ====================
+
+// Démarrer le slideshow
+function startSlideshow() {
+    if (allPhotos.length === 0) return;
+
+    isSlideshowActive = true;
+    slideshowIndex = 0;
+    currentSlideshowImg = 1;
+
+    // Cacher le header et la galerie
+    if (header) header.classList.add('hidden');
+    if (gallery) gallery.style.display = 'none';
+
+    // Afficher le slideshow
+    slideshow.classList.add('active');
+
+    // Afficher la première photo
+    showSlideshowPhoto(0);
+
+    // Démarrer l'intervalle
+    slideshowInterval = setInterval(showNextSlideshowPhoto, SLIDESHOW_INTERVAL);
+
+    console.log('Slideshow démarré - Changement toutes les ' + (SLIDESHOW_INTERVAL / 1000) + ' secondes');
+}
+
+// Arrêter le slideshow
+function stopSlideshow() {
+    isSlideshowActive = false;
+
+    if (slideshowInterval) {
+        clearInterval(slideshowInterval);
+        slideshowInterval = null;
+    }
+
+    // Cacher le slideshow
+    slideshow.classList.remove('active');
+
+    // Réafficher le header et la galerie
+    if (header) header.classList.remove('hidden');
+    if (gallery) gallery.style.display = 'block';
+
+    console.log('Slideshow arrêté');
+}
+
+// Afficher une photo du slideshow
+function showSlideshowPhoto(index) {
+    if (index >= allPhotos.length) {
+        index = 0;
+    } else if (index < 0) {
+        index = allPhotos.length - 1;
+    }
+
+    slideshowIndex = index;
+    var photo = allPhotos[index];
+
+    // Déterminer quelle image utiliser pour le fondu
+    var currentImg = currentSlideshowImg === 1 ? slideshowImg1 : slideshowImg2;
+    var nextImg = currentSlideshowImg === 1 ? slideshowImg2 : slideshowImg1;
+
+    // Charger la nouvelle image dans nextImg
+    nextImg.src = photo.image_data;
+
+    // Mettre à jour les infos
+    slideshowTitle.textContent = photo.title || 'Sans titre';
+    slideshowDescription.textContent = photo.description || '';
+
+    // Faire le fondu
+    currentImg.classList.remove('active');
+    nextImg.classList.add('active');
+
+    // Inverser pour le prochain changement
+    currentSlideshowImg = currentSlideshowImg === 1 ? 2 : 1;
+}
+
+// Photo suivante du slideshow
+function showNextSlideshowPhoto() {
+    var nextIndex = slideshowIndex + 1;
+    if (nextIndex >= allPhotos.length) {
+        nextIndex = 0;
+    }
+    showSlideshowPhoto(nextIndex);
 }

@@ -4,6 +4,14 @@ Visionneuse de photos simple compatible avec iPad 2 sous iOS 9, utilisant Supaba
 
 Ce projet utilise le **même projet Supabase** que wishlist-copaing, avec une table séparée `photos`.
 
+## 🎉 Nouveau : Mode Slideshow Automatique
+
+L'application démarre automatiquement en **mode slideshow** avec :
+- **Fondus doux** entre chaque photo (1.5 secondes)
+- **Changement automatique** toutes les 60 secondes
+- **Style Android TV** - plein écran, discret
+- **Contrôles** : clavier (flèches, Escape, S) ou bouton "Arrêter"
+
 ## Compatibilité
 
 - **iOS 9+** (iPad 2, iPhone 4S et supérieurs)
@@ -12,11 +20,37 @@ Ce projet utilise le **même projet Supabase** que wishlist-copaing, avec une ta
 
 Le code utilise JavaScript ES5 et CSS compatible avec les anciens navigateurs.
 
+## 🎮 Contrôles du Slideshow
+
+### Clavier
+- **Flèche gauche/droite** : Photo précédente/suivante
+- **S** : Démarrer le slideshow
+- **Escape** : Arrêter le slideshow
+
+### Souris/Tactile
+- **Clic sur le bouton "Arrêter"** : Arrêter le slideshow
+- **Survol de l'écran** : Afficher les infos de la photo
+
+### Personnalisation
+
+Pour changer l'intervalle de temps entre les photos, modifiez dans `app.js` :
+```javascript
+var SLIDESHOW_INTERVAL = 60000; // en millisecondes (60 secondes)
+```
+
+Pour changer la durée du fondu, modifiez dans `style.css` :
+```css
+.slideshow-image {
+    transition: opacity 1.5s ease-in-out; /* durée du fondu */
+}
+```
+
 ## Structure du projet
 
 ```
 photo-viewer/
 ├── index.html              # Page principale de la visionneuse
+├── admin.html              # Page admin pour gérer les photos
 ├── style.css               # Styles compatibles iOS 9
 ├── app.js                  # JavaScript ES5 (configuré avec le projet Supabase existant)
 ├── upload-example.html     # Interface d'upload simple (optionnel)
