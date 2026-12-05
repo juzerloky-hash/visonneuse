@@ -86,16 +86,52 @@
 
     <div id="result"></div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@1.35.7/dist/umd/supabase.min.js"></script>
     <script>
         var SUPABASE_URL = 'https://prkzmvxjgcmedfenicqk.supabase.co';
         var SUPABASE_KEY = 'sb_publishable_Nngq_11QUQMSL3ksH9nOGA_0MAj8ubp';
-        var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
         var fileInput = document.getElementById('file');
         var preview = document.getElementById('preview');
         var uploadBtn = document.getElementById('upload-btn');
         var result = document.getElementById('result');
+
+        // Fonction XHR pour Supabase
+        function supabaseInsert(table, data) {
+            return new Promise(function(resolve, reject) {
+                var xhr = new XMLHttpRequest();
+                var url = SUPABASE_URL + '/rest/v1/' + table;
+
+                xhr.open('POST', url, true);
+                xhr.setRequestHeader('apikey', SUPABASE_KEY);
+                xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
+                xhr.setRequestHeader('Content-Type', 'application/json');
+                xhr.setRequestHeader('Prefer', 'return=representation');
+
+                xhr.onload = function() {
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        try {
+                            var response = JSON.parse(xhr.responseText);
+                            resolve({ data: response, error: null });
+                        } catch (e) {
+                            reject({ error: 'Erreur de parsing JSON' });
+                        }
+                    } else {
+                        try {
+                            var errorResponse = JSON.parse(xhr.responseText);
+                            reject({ error: errorResponse.message || 'Erreur HTTP ' + xhr.status });
+                        } catch (e) {
+                            reject({ error: 'Erreur HTTP ' + xhr.status });
+                        }
+                    }
+                };
+
+                xhr.onerror = function() {
+                    reject({ error: 'Erreur de réseau' });
+                };
+
+                xhr.send(JSON.stringify(data));
+            });
+        }
 
         // Preview de l'image
         fileInput.addEventListener('change', function(e) {
@@ -137,28 +173,26 @@
                 }
 
                 // Envoyer à Supabase
-                supabase
-                    .from('photos')
-                    .insert({
-                        title: title,
-                        description: description,
-                        image_data: base64
-                    })
-                    .then(function(response) {
-                        if (response.error) {
-                            showResult('Erreur: ' + response.error.message, 'error');
-                        } else {
-                            showResult('Photo uploadée avec succès !', 'success');
-                            // Reset form
-                            document.getElementById('title').value = '';
-                            document.getElementById('description').value = '';
-                            fileInput.value = '';
-                            preview.style.display = 'none';
-                        }
-                    })
-                    .catch(function(error) {
-                        showResult('Erreur: ' + error.message, 'error');
-                    });
+                supabaseInsert('photos', {
+                    title: title,
+                    description: description,
+                    image_data: base64
+                })
+                .then(function(response) {
+                    if (response.error) {
+                        showResult('Erreur: ' + response.error, 'error');
+                    } else {
+                        showResult('Photo uploadée avec succès !', 'success');
+                        // Reset form
+                        document.getElementById('title').value = '';
+                        document.getElementById('description').value = '';
+                        fileInput.value = '';
+                        preview.style.display = 'none';
+                    }
+                })
+                .catch(function(error) {
+                    showResult('Erreur: ' + (error.error || error.message), 'error');
+                });
             };
             reader.readAsDataURL(file);
         });

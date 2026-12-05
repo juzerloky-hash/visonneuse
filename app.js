@@ -1,7 +1,6 @@
 // Configuration Supabase (même projet que wishlist-copaing)
 var SUPABASE_URL = 'https://prkzmvxjgcmedfenicqk.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_Nngq_11QUQMSL3ksH9nOGA_0MAj8ubp';
-var supabase = null;
 
 // Éléments DOM
 var gallery = null;
@@ -19,6 +18,53 @@ var nextBtn = null;
 // Données
 var allPhotos = [];
 var currentPhotoIndex = 0;
+
+// Fonction XHR pour communiquer avec Supabase (ES5 pur)
+function supabaseRequest(table, action, data) {
+    return new Promise(function(resolve, reject) {
+        var xhr = new XMLHttpRequest();
+        var url = SUPABASE_URL + '/rest/v1/' + table;
+
+        xhr.open(action === 'select' ? 'GET' : 'POST', url, true);
+        xhr.setRequestHeader('apikey', SUPABASE_KEY);
+        xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+
+        if (action === 'select') {
+            xhr.setRequestHeader('Prefer', 'return=representation');
+        }
+
+        xhr.onload = function() {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    var response = JSON.parse(xhr.responseText);
+                    resolve({ data: response, error: null });
+                } catch (e) {
+                    reject({ error: 'Erreur de parsing JSON' });
+                }
+            } else {
+                try {
+                    var errorResponse = JSON.parse(xhr.responseText);
+                    reject({ error: errorResponse.message || 'Erreur HTTP ' + xhr.status });
+                } catch (e) {
+                    reject({ error: 'Erreur HTTP ' + xhr.status });
+                }
+            }
+        };
+
+        xhr.onerror = function() {
+            reject({ error: 'Erreur de réseau' });
+        };
+
+        if (action === 'select') {
+            url += '?select=*&order=created_at.desc';
+            xhr.open('GET', url, true);
+            xhr.send();
+        } else if (action === 'insert') {
+            xhr.send(JSON.stringify(data));
+        }
+    });
+}
 
 // Initialisation
 function init() {
@@ -87,26 +133,17 @@ function loadPhotos() {
     hideError();
     hideEmpty();
 
-    if (!supabase) {
-        showError('Supabase non initialisé');
-        console.error('Supabase non initialisé');
-        return;
-    }
-
     console.log('Chargement des photos depuis Supabase...');
 
-    // Remplacer 'photos' par le nom de votre table Supabase
-    supabase
-        .from('photos')
-        .select('*')
-        .order('created_at', { ascending: false })
+    // Utiliser XHR au lieu de la librairie Supabase
+    supabaseRequest('photos', 'select')
         .then(function(response) {
             hideLoading();
             console.log('Réponse Supabase:', response);
 
             if (response.error) {
                 console.error('Erreur Supabase:', response.error);
-                showError('Erreur: ' + response.error.message);
+                showError('Erreur: ' + response.error);
             } else if (response.data && response.data.length > 0) {
                 console.log('Photos chargées:', response.data.length);
                 displayPhotos(response.data);
@@ -118,7 +155,7 @@ function loadPhotos() {
         .catch(function(error) {
             hideLoading();
             console.error('Erreur catch:', error);
-            showError('Erreur de connexion: ' + error.message);
+            showError('Erreur de connexion: ' + (error.error || error.message));
         });
 }
 
