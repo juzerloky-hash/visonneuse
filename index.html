@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Visionneuse de Photos</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1>Visionneuse de Photos</h1>
+            <div id="loading" class="hidden">Chargement...</div>
+        </header>
+
+        <main>
+            <div id="gallery">
+                <!-- Les photos seront chargées ici -->
+            </div>
+
+            <div id="empty-state" class="hidden">
+                <p>Aucune photo disponible</p>
+            </div>
+
+            <div id="error-state" class="hidden">
+                <p>Erreur lors du chargement des photos</p>
+                <button id="retry-btn">Réessayer</button>
+            </div>
+        </main>
+
+        <div id="modal" class="hidden">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <img id="modal-image" src="" alt="">
+                <div id="modal-info"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase JS v1.x pour compatibilité iOS 9 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@1.35.7/dist/umd/supabase.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

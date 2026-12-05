@@ -1,0 +1,22 @@
+{
+  "name": "photo-viewer",
+  "version": "1.0.0",
+  "description": "Visionneuse de photos compatible iOS 9 (iPad 2) avec Supabase et Vercel",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve . -p 3000",
+    "deploy": "vercel --prod"
+  },
+  "keywords": [
+    "photos",
+    "supabase",
+    "vercel",
+    "ios9",
+    "legacy"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "serve": "^14.2.0"
+  }
+}
