@@ -47,7 +47,8 @@ function supabaseRequest(table, action, data) {
 
         // Construire l'URL complète avant d'ouvrir la connexion
         if (action === 'select') {
-            url += '?select=*&order=created_at.desc';
+            // Limiter à 50 photos pour éviter le timeout avec les grandes images base64
+            url += '?select=*&order=created_at.desc&limit=50';
         }
 
         xhr.open(action === 'select' ? 'GET' : 'POST', url, true);

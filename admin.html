@@ -471,7 +471,8 @@
                 var url = SUPABASE_URL + '/rest/v1/' + table;
 
                 if (action === 'select') {
-                    url += '?select=*&order=created_at.desc';
+                    // Limiter à 100 photos pour éviter le timeout
+                    url += '?select=*&order=created_at.desc&limit=100';
                 } else if (action === 'delete' && id) {
                     url += '?id=eq.' + id;
                 }
