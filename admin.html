@@ -471,8 +471,8 @@
                 var url = SUPABASE_URL + '/rest/v1/' + table;
 
                 if (action === 'select') {
-                    // Limiter à 100 photos pour éviter le timeout
-                    url += '?select=*&order=created_at.desc&limit=100';
+                    // Charger seulement les métadonnées, PAS l'image_data (lazy loading)
+                    url += '?select=id,title,description,created_at&order=created_at.desc&limit=500';
                 } else if (action === 'delete' && id) {
                     url += '?id=eq.' + id;
                 }
@@ -629,8 +629,8 @@
                 item.className = 'photo-item';
 
                 var img = document.createElement('img');
-                img.src = photo.image_data;
                 img.alt = photo.title;
+                img.dataset.photoId = photo.id;
 
                 var info = document.createElement('div');
                 info.className = 'photo-info';
@@ -662,7 +662,39 @@
                 item.appendChild(info);
                 item.appendChild(actions);
                 photoList.appendChild(item);
+
+                // Lazy loading: charger l'image
+                loadImageForPhotoAdmin(photo.id, img);
             }
+        }
+
+        // Charger l'image pour la page admin
+        function loadImageForPhotoAdmin(photoId, imgElement) {
+            var url = SUPABASE_URL + '/rest/v1/photos?id=eq.' + photoId + '&select=image_data';
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', url, true);
+            xhr.setRequestHeader('apikey', SUPABASE_KEY);
+            xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
+
+            xhr.onload = function() {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    try {
+                        var response = JSON.parse(xhr.responseText);
+                        if (response && response.length > 0 && response[0].image_data) {
+                            imgElement.src = response[0].image_data;
+                        }
+                    } catch (e) {
+                        console.error('Erreur parsing image:', e);
+                    }
+                }
+            };
+
+            xhr.onerror = function() {
+                console.error('Erreur chargement image pour photo:', photoId);
+            };
+
+            xhr.send();
         }
 
         function bindDelete(button, id) {

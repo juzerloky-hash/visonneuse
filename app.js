@@ -512,25 +512,6 @@ function showSlideshowPhoto(index) {
     });
 }
 
-    // Mettre à jour les infos
-    slideshowTitle.textContent = photo.title || 'Sans titre';
-    slideshowDescription.textContent = photo.description || '';
-
-    // Faire le fondu. L'ancienne image est retirée seulement une fois le fondu
-    // terminé, sinon les deux images sont à opacity 0 en même temps : on voit
-    // le fond noir, puis la nouvelle apparaît en fondu depuis le noir.
-    nextImg.classList.add('active');
-
-    if (fadeEndTimer) clearTimeout(fadeEndTimer);
-    fadeEndTimer = setTimeout(function() {
-        fadeEndTimer = null;
-        currentImg.classList.remove('active');
-    }, FADE_DURATION);
-
-    // Inverser pour le prochain changement
-    currentSlideshowImg = currentSlideshowImg === 1 ? 2 : 1;
-}
-
 // Photo suivante du slideshow
 function showNextSlideshowPhoto() {
     var nextIndex = slideshowIndex + 1;
