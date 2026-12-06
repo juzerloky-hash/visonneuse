@@ -47,8 +47,8 @@ function supabaseRequest(table, action, data) {
 
         // Construire l'URL complète avant d'ouvrir la connexion
         if (action === 'select') {
-            // Limiter à 50 photos pour éviter le timeout avec les grandes images base64
-            url += '?select=*&order=created_at.desc&limit=50';
+            // Charger seulement les métadonnées, PAS l'image_data (lazy loading)
+            url += '?select=id,title,description,created_at&order=created_at.desc&limit=500';
         }
 
         xhr.open(action === 'select' ? 'GET' : 'POST', url, true);
@@ -246,8 +246,8 @@ function createPhotoItem(photo, index) {
     item.className = 'photo-item';
 
     var img = document.createElement('img');
-    img.src = photo.image_data || photo.url;
     img.alt = photo.title || 'Photo';
+    img.dataset.photoId = photo.id; // Stocker l'ID pour lazy loading
     img.onerror = function() {
         this.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="200"%3E%3Crect fill="%23ddd" width="200" height="200"/%3E%3Ctext fill="%23666" x="50%25" y="50%25" text-anchor="middle"%3EImage%3C/text%3E%3C/svg%3E';
     };
@@ -274,7 +274,39 @@ function createPhotoItem(photo, index) {
         openModal(index);
     });
 
+    // Lazy loading: charger l'image quand l'élément est visible
+    loadImageForPhoto(photo.id, img);
+
     return item;
+}
+
+// Charger l'image d'une photo spécifique (lazy loading)
+function loadImageForPhoto(photoId, imgElement) {
+    var url = SUPABASE_URL + '/rest/v1/photos?id=eq.' + photoId + '&select=image_data';
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.setRequestHeader('apikey', SUPABASE_KEY);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
+
+    xhr.onload = function() {
+        if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+                var response = JSON.parse(xhr.responseText);
+                if (response && response.length > 0 && response[0].image_data) {
+                    imgElement.src = response[0].image_data;
+                }
+            } catch (e) {
+                console.error('Erreur parsing image:', e);
+            }
+        }
+    };
+
+    xhr.onerror = function() {
+        console.error('Erreur chargement image pour photo:', photoId);
+    };
+
+    xhr.send();
 }
 
 // Ouvrir le modal avec la photo
@@ -289,7 +321,7 @@ function updateModalContent() {
     var photo = allPhotos[currentPhotoIndex];
     if (!photo) return;
 
-    modalImage.src = photo.image_data || photo.url;
+    modalImage.src = ''; // Effacer l'ancienne image
     modalInfo.innerHTML = '';
 
     if (photo.title) {
@@ -310,6 +342,9 @@ function updateModalContent() {
         date.textContent = 'Créé le: ' + formatDate(photo.created_at);
         modalInfo.appendChild(date);
     }
+
+    // Charger l'image via lazy loading
+    loadImageForPhotoWithCallback(photo.id, modalImage, null);
 
     // Cacher/montrer les boutons de navigation
     if (prevBtn) {
@@ -461,8 +496,21 @@ function showSlideshowPhoto(index) {
     var currentImg = currentSlideshowImg === 1 ? slideshowImg1 : slideshowImg2;
     var nextImg = currentSlideshowImg === 1 ? slideshowImg2 : slideshowImg1;
 
-    // Charger la nouvelle image dans nextImg
-    nextImg.src = photo.image_data;
+    // Charger l'image via lazy loading
+    loadImageForPhotoWithCallback(photo.id, nextImg, function() {
+        // Faire le fondu une fois l'image chargée
+        nextImg.classList.add('active');
+
+        if (fadeEndTimer) clearTimeout(fadeEndTimer);
+        fadeEndTimer = setTimeout(function() {
+            fadeEndTimer = null;
+            currentImg.classList.remove('active');
+        }, FADE_DURATION);
+
+        // Inverser pour le prochain changement
+        currentSlideshowImg = currentSlideshowImg === 1 ? 2 : 1;
+    });
+}
 
     // Mettre à jour les infos
     slideshowTitle.textContent = photo.title || 'Sans titre';
@@ -490,4 +538,34 @@ function showNextSlideshowPhoto() {
         nextIndex = 0;
     }
     showSlideshowPhoto(nextIndex);
+}
+
+// Version avec callback pour le slideshow
+function loadImageForPhotoWithCallback(photoId, imgElement, callback) {
+    var url = SUPABASE_URL + '/rest/v1/photos?id=eq.' + photoId + '&select=image_data';
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.setRequestHeader('apikey', SUPABASE_KEY);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
+
+    xhr.onload = function() {
+        if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+                var response = JSON.parse(xhr.responseText);
+                if (response && response.length > 0 && response[0].image_data) {
+                    imgElement.src = response[0].image_data;
+                    if (callback) callback();
+                }
+            } catch (e) {
+                console.error('Erreur parsing image:', e);
+            }
+        }
+    };
+
+    xhr.onerror = function() {
+        console.error('Erreur chargement image pour photo:', photoId);
+    };
+
+    xhr.send();
 }
